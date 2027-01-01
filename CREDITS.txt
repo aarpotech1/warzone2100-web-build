@@ -1,7 +1,7 @@
-WAR ZONE 2100 — THE ARPOTECH REMAKE
+WAR ZONE 2100 — THE AARPOTECH REMAKE
 ====================================
 
-This web build is by ArpoTech — AARPOTECH, Captain Rick.
+This web build is by AARPOTECH (aarpotech1), Captain Rick.
 INNOVATION THROUGH DESIGN.
 
 Built from the Warzone 2100 open-source project:
@@ -18,4 +18,4 @@ named for what they provided:
   * The Warzone 2100 Project and its contributors — the game, its
     code, and its ongoing rebuild, without which this build
     would not exist.
-  * AARPOTECH — this web build and its packaging.
+  * AARPOTECH (aarpotech1) — this web build and its packaging.

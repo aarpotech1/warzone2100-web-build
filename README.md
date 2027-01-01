@@ -1,6 +1,6 @@
-# War Zone 2100 — The ArpoTech Remake
+# War Zone 2100 — The AARPOTECH Remake
 
-A web build of Warzone 2100, by **ArpoTech (AARPOTECH)**.
+A web build of Warzone 2100, by **AARPOTECH (aarpotech1)**.
 
 Built from the Warzone 2100 open-source project
 ([Warzone2100/warzone2100](https://github.com/Warzone2100/warzone2100)),
