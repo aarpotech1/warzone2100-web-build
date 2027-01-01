@@ -1,0 +1,21 @@
+WAR ZONE 2100 — THE AARPOTECH REMAKE
+====================================
+
+This web build is by AARPOTECH (aarpotech1), Captain Rick.
+INNOVATION THROUGH DESIGN.
+
+Built from the Warzone 2100 open-source project:
+  Warzone2100/warzone2100 — https://github.com/Warzone2100/warzone2100
+  Copyright its authors and contributors. Their names and their
+  license stay on their work, in full.
+
+License: GNU General Public License (GPL) — the upstream project's
+license governs the game code in this build. The source this build
+was made from is the upstream project above.
+
+Credits, per the house acknowledgment law — everybody on a build is
+named for what they provided:
+  * The Warzone 2100 Project and its contributors — the game, its
+    code, and its ongoing rebuild, without which this build
+    would not exist.
+  * AARPOTECH (aarpotech1) — this web build and its packaging.
