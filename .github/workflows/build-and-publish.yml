@@ -1,0 +1,118 @@
+name: Build & Publish Web Edition
+
+# Builds Warzone 2100's web (Emscripten/wasm32) version from upstream
+# Warzone2100/warzone2100 and publishes it to GitHub Pages.
+# The game uses WebAssembly threads, which require cross-origin isolation
+# (COOP/COEP headers). GitHub Pages cannot set custom headers, so the
+# coi-serviceworker shim is injected into the entry page to add them.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  BUILD_TYPE: Release
+  EMSDK_VERSION: 7.0.0
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+jobs:
+  build:
+    name: Build wasm32 & deploy
+    runs-on: ubuntu-latest
+    env:
+      WZ_WASM_ARCH: wasm32
+      VCPKG_DEFAULT_HOST_TRIPLET: x64-linux
+      WZ_DISTRIBUTOR: UNKNOWN
+      WZ_BUILD_DESC: web_wasm32
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch Warzone 2100 source
+        run: |
+          git clone https://github.com/Warzone2100/warzone2100.git "${{ github.workspace }}/src"
+          cd "${{ github.workspace }}/src"
+          cmake -P .ci/githubactions/prepare_git_repo.cmake
+          git submodule update --init --recursive
+
+      - name: Prep directories
+        run: |
+          mkdir -p "${{ github.workspace }}/build"
+          mkdir -p "${{ github.workspace }}/installed"
+
+      - name: Install host tools
+        run: |
+          sudo apt-get -u update
+          DEBIAN_FRONTEND=noninteractive sudo apt-get -y install cmake git zip unzip gettext asciidoctor autoconf autoconf-archive automake libtool
+
+      - uses: actions/setup-node@v6
+        with:
+          package-manager-cache: false
+
+      - name: Install workbox-cli
+        run: npm install --ignore-scripts workbox-cli --global
+
+      - name: Install EMSDK
+        run: |
+          git clone https://github.com/emscripten-core/emsdk.git
+          cd emsdk
+          ./emsdk install ${EMSDK_VERSION}
+          ./emsdk activate ${EMSDK_VERSION}
+          echo "CI_EMSDK_ENV_SCRIPT_PATH=$(pwd)/emsdk_env.sh" >> $GITHUB_ENV
+
+      - name: CMake Configure
+        working-directory: ${{ github.workspace }}/build
+        env:
+          WZ_INSTALL_DIR: ${{ github.workspace }}/installed
+        run: |
+          # Setup vcpkg in build dir
+          git clone https://github.com/microsoft/vcpkg.git vcpkg
+          source "${CI_EMSDK_ENV_SCRIPT_PATH}"
+          cmake -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DWZ_ENABLE_WARNINGS:BOOL=ON -DWZ_DISTRIBUTOR:STRING="${WZ_DISTRIBUTOR}" "-DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake" "-DVCPKG_TARGET_TRIPLET=wasm32-emscripten" "-DCMAKE_INSTALL_PREFIX:PATH=${WZ_INSTALL_DIR}" "${{ github.workspace }}/src"
+
+      - name: CMake Build
+        working-directory: ${{ github.workspace }}/build
+        run: |
+          source "${CI_EMSDK_ENV_SCRIPT_PATH}"
+          cmake --build . --config ${BUILD_TYPE} --target install
+
+      - name: Install cross-origin isolation shim
+        working-directory: ${{ github.workspace }}/installed
+        run: |
+          curl -fsSL -o coi-serviceworker.js "https://cdn.jsdelivr.net/gh/gzuidhof/coi-serviceworker@v0.1.7/coi-serviceworker.js"
+          python3 - <<'EOF'
+          import pathlib
+          p = pathlib.Path("index.html")
+          html = p.read_text(encoding="utf-8")
+          inject = (
+              '<script>window.coi = { coepCredentialless: () => false };</script>\n'
+              '    <script src="coi-serviceworker.js"></script>\n    '
+          )
+          marker = "<title>"
+          assert html.count(marker) == 1, "unexpected index.html structure"
+          html = html.replace(marker, inject + marker, 1)
+          p.write_text(html, encoding="utf-8")
+          print("Injected coi-serviceworker into index.html")
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ github.workspace }}/installed
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
