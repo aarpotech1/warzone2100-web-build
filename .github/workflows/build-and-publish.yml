@@ -9,12 +9,22 @@ name: Build & Publish Web Edition
 on:
   push:
     branches: [main]
+  # Auto-update: rebuild from upstream on a schedule, so the published
+  # build repairs and refreshes itself without a hand on it.
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
+    inputs:
+      auto_retry:
+        description: "Set by the self-repair step — a retried run does not retry again"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: pages
@@ -80,6 +90,18 @@ jobs:
           cmake -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DWZ_ENABLE_WARNINGS:BOOL=ON -DWZ_DISTRIBUTOR:STRING="${WZ_DISTRIBUTOR}" "-DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake" "-DVCPKG_TARGET_TRIPLET=wasm32-emscripten" "-DCMAKE_INSTALL_PREFIX:PATH=${WZ_INSTALL_DIR}" "${{ github.workspace }}/src"
 
       - name: CMake Build
+        id: build
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}/build
+        run: |
+          source "${CI_EMSDK_ENV_SCRIPT_PATH}"
+          cmake --build . --config ${BUILD_TYPE} --target install
+
+      # Self-repair, first line: if the build breaks, run it once more
+      # before giving up — the common breaks (a download hiccup, a
+      # transient toolchain fault) heal on a clean second pass.
+      - name: Self-repair — retry the build once
+        if: steps.build.outcome == 'failure'
         working-directory: ${{ github.workspace }}/build
         run: |
           source "${CI_EMSDK_ENV_SCRIPT_PATH}"
@@ -116,3 +138,14 @@ jobs:
 
       - name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
+
+      # Self-repair, second line: if this run still failed, boot one
+      # fresh run of the whole pipeline on its own. The retried run
+      # carries auto_retry=true and will not dispatch another, so this
+      # can never loop. While any run fails, GitHub Pages keeps
+      # serving the last good deployment — the site stays up.
+      - name: Self-repair — boot one fresh run on failure
+        if: failure() && inputs.auto_retry != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run "${{ github.workflow }}" --ref main -f auto_retry=true
