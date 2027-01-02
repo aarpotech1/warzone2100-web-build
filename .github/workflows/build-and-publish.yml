@@ -110,7 +110,7 @@ jobs:
       - name: Install cross-origin isolation shim
         working-directory: ${{ github.workspace }}/installed
         run: |
-          curl -fsSL -o coi-serviceworker.js "https://cdn.jsdelivr.net/gh/gzuidhof/coi-serviceworker@v0.1.7/coi-serviceworker.js"
+          curl -fsSL --retry 5 --retry-delay 5 -o coi-serviceworker.js "https://cdn.jsdelivr.net/gh/gzuidhof/coi-serviceworker@7b1d2a092d0d2dd2b7270b6f12f13605de26f214/coi-serviceworker.js"
           python3 - <<'EOF'
           import pathlib
           p = pathlib.Path("index.html")
