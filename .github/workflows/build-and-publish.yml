@@ -21,9 +21,7 @@ on:
         default: false
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
   actions: write
 
 concurrency:
@@ -62,7 +60,7 @@ jobs:
       - name: Install host tools
         run: |
           sudo apt-get -u update
-          DEBIAN_FRONTEND=noninteractive sudo apt-get -y install cmake git zip unzip gettext asciidoctor autoconf autoconf-archive automake libtool
+          DEBIAN_FRONTEND=noninteractive sudo apt-get -y install cmake git zip unzip gettext asciidoctor autoconf autoconf-archive automake libtool p7zip-full
 
       - uses: actions/setup-node@v6
         with:
@@ -126,18 +124,31 @@ jobs:
           print("Injected coi-serviceworker into index.html")
           EOF
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
+      - name: Package with 7-Zip
+        working-directory: ${{ github.workspace }}
+        run: |
+          7z a -t7z -mx=5 warzone2100-web.7z ./installed
+          ls -lh warzone2100-web.7z
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload 7-Zip package artifact
+        uses: actions/upload-artifact@v4
         with:
-          path: ${{ github.workspace }}/installed
+          name: warzone2100-web-7z
+          path: ${{ github.workspace }}/warzone2100-web.7z
 
-      - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
+      # GitHub Pages serves from the gh-pages branch. This replaces the
+      # configure-pages/deploy-pages actions, whose site creation failed with
+      # "Resource not accessible by integration".
+      - name: Publish to gh-pages branch (GitHub Pages)
+        working-directory: ${{ github.workspace }}/installed
+        run: |
+          touch .nojekyll
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy Warzone 2100 web build"
+          git push --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages:gh-pages
 
       # Self-repair, second line: if this run still failed, boot one
       # fresh run of the whole pipeline on its own. The retried run
